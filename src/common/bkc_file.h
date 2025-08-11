@@ -9,7 +9,7 @@
 
 using namespace std;
 
-#include <types/satc_data.h>
+#include "../../shared/types/satc_data.h"
 #include "defs.h"
 
 struct bkc_record_t {

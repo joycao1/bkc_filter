@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "../common/defs.h"
-#include <types/common_types.h>
+#include "../../shared/types/common_types.h"
 
 using namespace std;
 

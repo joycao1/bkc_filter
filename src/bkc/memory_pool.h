@@ -4,7 +4,7 @@
 #include <condition_variable>
 #include <vector>
 #include <stack>
-#include <refresh/memory_chunk/lib/memory_chunk.h>
+#include "../../libs/refresh/memory_chunk/lib/memory_chunk.h"
 
 using namespace std;
 using namespace refresh;

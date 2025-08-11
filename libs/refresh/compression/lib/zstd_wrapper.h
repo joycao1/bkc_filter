@@ -5,7 +5,6 @@
 #include <cstdio>
 #include <string>
 #include <functional>
-
 #include <zstd/lib/zstd.h>
 
 namespace refresh

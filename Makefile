@@ -1,12 +1,13 @@
-all: bkc bkc_dump
+all: bkc bkc_dump bkc_filter
 
 dummy := $(shell git submodule update --init --recursive)
 
 BKC_MAIN_DIR = src/bkc
 BKC_DUMP_DIR = src/bkc_dump
+BKC_FILT_DIR = src/bkc_filter
 BKC_COMMON_DIR = src/common
 BKC_LIBS_DIR = libs
-LIBS_DIR = . #/usr/local/lib
+LIBS_DIR = . /usr/local/lib
 INCLUDE_DIR= libs
 ZLIB_INCLUDE_DIR = libs/zlib-ng/build-g++
 ZLIB_INCLUDE_DIR_FOR_FILE_WRAPPER = libs/zlib-ng/build-g++/zlib-ng
@@ -65,32 +66,35 @@ ifeq ($(UNAME_S),Darwin)
 	CMAKE_OSX_SYSROOT_FLAG := -DCMAKE_OSX_SYSROOT=$(SDK_PATH)
 endif
 
-CPU_FLAGS =
-STATIC_LFLAGS =
-PLATFORM_SPECIFIC_FLAGS =
+# --- BEGIN: platform-specific flags ---
+CPU_FLAGS :=
+STATIC_LFLAGS :=
+PLATFORM_SPECIFIC_FLAGS :=
 
-#in some cases we can have different results on ARM
-#I guess this is exactly the same as here: https://bugs.mysql.com/bug.php?id=82760
+# ARM sometimes needs stricter FP behavior
 ifeq ($(D_ARCH),ARM64)
-	PLATFORM_SPECIFIC_FLAGS = -ffp-contract=off
+  PLATFORM_SPECIFIC_FLAGS += -ffp-contract=off
 endif
 
+# macOS (clang): no static libgcc/libstdc++ here
 ifeq ($(D_OS),MACOS)
-	ifeq ($(D_ARCH),ARM64)
-		CPU_FLAGS = -march=armv8.4-a
-	else
-		CPU_FLAGS = -m64
-	endif
-	STATIC_LFLAGS = -static-libgcc -static-libstdc++ -pthread
+  ifeq ($(D_ARCH),ARM64)
+    CPU_FLAGS = -march=armv8.4-a
+  else
+    CPU_FLAGS = -m64
+  endif
+  STATIC_LFLAGS = -pthread
 else
-	ifeq ($(D_ARCH),ARM64)
-		CPU_FLAGS = -march=armv8-a
-		STATIC_LFLAGS = -static-libgcc -static-libstdc++ -lpthread
-	else
-		CPU_FLAGS = -m64
-		STATIC_LFLAGS = -static -Wl,--whole-archive -lpthread -Wl,--no-whole-archive
-	endif
+  # Linux: build self-contained (static) binaries
+  ifeq ($(D_ARCH),ARM64)
+    CPU_FLAGS = -march=armv8-a
+    STATIC_LFLAGS = -static -static-libgcc -static-libstdc++ -lpthread
+  else
+    CPU_FLAGS = -m64
+    STATIC_LFLAGS = -static -static-libstdc++ -static-libgcc -Wl,--whole-archive -lpthread -Wl,--no-whole-archive
+  endif
 endif
+# --- END: platform-specific flags ---
 
 LIB_ZLIB=$(BKC_LIBS_DIR)/zlib-ng/build-g++/zlib-ng/libz.a
 LIB_ISAL=$(BKC_LIBS_DIR)/isa-l/bin/isa-l.a
@@ -116,16 +120,19 @@ else
 	REFRESH_FLAGS +=-DREFRESH_USE_ZLIB
 endif
 
-CFLAGS	= -fPIC -Wall -O3 $(PLATFORM_SPECIFIC_FLAGS) $(CPU_FLAGS) $(REFRESH_FLAGS) -std=c++20 -pthread -I $(SHARED_INCLUDE_DIR) -I $(ZLIB_INCLUDE_DIR) -I $(ZLIB_INCLUDE_DIR_FOR_FILE_WRAPPER) -I $(INCLUDE_DIR) -I $(MIMALLOC_INLUCDE_DIR) -I $(ZSTD_INCLUDE_DIR) -I $(LIBDEFLATE_INCLUDE_DIR) -fpermissive
+CXX = g++
+CXXFLAGS = $(CFLAGS) -std=c++17 -O2 -I./libs/zstd/lib -I./libs/refresh/include -I/opt/homebrew/include
+LDFLAGS += -L/opt/homebrew/lib -lzstd
+CFLAGS	= -fPIC -Wall -O3 $(PLATFORM_SPECIFIC_FLAGS) $(CPU_FLAGS) -Ilibs/zstd/lib -I/opt/homebrew/include -std=c++20 -O2 -Ilibs -I./libs/refresh/common/lib -std=c++20 -O2 -I$(BKC_LIBS_DIR)/refresh $(REFRESH_FLAGS) -std=c++20 -pthread -I $(SHARED_INCLUDE_DIR) -I $(ZLIB_INCLUDE_DIR) -I $(ZLIB_INCLUDE_DIR_FOR_FILE_WRAPPER) -I $(INCLUDE_DIR) -Ilibs/refresh -I $(MIMALLOC_INLUCDE_DIR) -I $(ZSTD_INCLUDE_DIR) -I $(LIBDEFLATE_INCLUDE_DIR) -fpermissive
 CLINK	= -lm -std=c++20 -lpthread
 
-release: CLINK = -lm -std=c++20 $(STATIC_LFLAGS)
+release: CLINK = -lm -std=c++20 $(STATIC_LFLAGS) -L/opt/homebrew/lib -lzstd -pthread
 
-release: CFLAGS	= -fPIC -Wall -O3 -DNDEBUG $(PLATFORM_SPECIFIC_FLAGS) $(CPU_FLAGS) $(REFRESH_FLAGS) -std=c++20 -pthread -I $(SHARED_INCLUDE_DIR) -I $(ZLIB_INCLUDE_DIR) -I $(ZLIB_INCLUDE_DIR_FOR_FILE_WRAPPER) -I $(INCLUDE_DIR) -I $(MIMALLOC_INLUCDE_DIR) -I $(ZSTD_INCLUDE_DIR) -fpermissive
+release: CFLAGS	= -fPIC -Wall -O3 -DNDEBUG $(PLATFORM_SPECIFIC_FLAGS) -Ilibs/zstd/lib -I/opt/homebrew/include -std=c++20 -I/opt/homebrew/include/zstd.h -O2 -Ilibs -I./libs/refresh/common/lib -std=c++20 -O2 -I$(BKC_LIBS_DIR)/refresh $(CPU_FLAGS) $(REFRESH_FLAGS) -std=c++20 -pthread -I $(SHARED_INCLUDE_DIR) -I $(ZLIB_INCLUDE_DIR) -I $(ZLIB_INCLUDE_DIR_FOR_FILE_WRAPPER) -I $(INCLUDE_DIR) -Ilibs/refresh -I $(MIMALLOC_INLUCDE_DIR) -I $(ZSTD_INCLUDE_DIR) -fpermissive
 #release: satc_undump satc_filter satc_to_fasta fafq_filter
 release: all
 
-debug: CFLAGS	= -fPIC -Wall -O0 -g $(PLATFORM_SPECIFIC_FLAGS) $(CPU_FLAGS) $(REFRESH_FLAGS) -std=c++20 -pthread -I $(SHARED_INCLUDE_DIR) -I $(ZLIB_INCLUDE_DIR) -I $(ZLIB_INCLUDE_DIR_FOR_FILE_WRAPPER) -I $(INCLUDE_DIR) -I $(MIMALLOC_INLUCDE_DIR) -I $(ZSTD_INCLUDE_DIR) -fpermissive
+debug: CFLAGS	= -fPIC -Wall -O0 -g $(PLATFORM_SPECIFIC_FLAGS) $(CPU_FLAGS) -Ilibs/zstd/lib -I/opt/homebrew/include -std=c++20 -Ilibs -I./libs/refresh/common/lib -std=c++20 -O2 -O2 -I$(BKC_LIBS_DIR)/refresh $(REFRESH_FLAGS) -std=c++20 -pthread -I $(SHARED_INCLUDE_DIR) -I $(ZLIB_INCLUDE_DIR) -I $(ZLIB_INCLUDE_DIR_FOR_FILE_WRAPPER) -I $(INCLUDE_DIR) -Ilibs/refresh -I $(MIMALLOC_INLUCDE_DIR) -I $(ZSTD_INCLUDE_DIR) -fpermissive
 debug: all
 
 ifeq ($(UNAME_S),Linux)
@@ -199,11 +206,51 @@ $(BKC_OUT_BIN_DIR)/bkc_dump: $(BKC_DUMP_DIR)/bkc_dump.o \
 	$(LIB_ZSTD) \
 	$(CLINK)
 
+bkc_filter: $(BKC_OUT_BIN_DIR)/bkc_filter
+
+$(BKC_OUT_BIN_DIR)/bkc_filter: $(BKC_FILT_DIR)/bkc_filter.o \
+	$(BKC_FILT_DIR)/bkc_filter.o \
+	$(BKC_FILT_DIR)/params.o \
+	$(BKC_FILT_DIR)/processcbc.o \
+	$(BKC_FILT_DIR)/processreads.o \
+	$(BKC_COMMON_DIR)/bkc_file.o \
+	$(BKC_COMMON_DIR)/utils.o \
+	$(BKC_MAIN_DIR)/fq_reader.o \
+	$(BKC_MAIN_DIR)/memory_pool.o \
+	$(LIB_ZLIB) \
+	$(LIB_ZSTD) \
+	$(MIMALLOC_OBJ)
+	-mkdir -p $(BKC_OUT_BIN_DIR)
+	$(CXX) -o $@ \
+	$(MIMALLOC_OBJ) \
+	$(BKC_FILT_DIR)/bkc_filter.o \
+	$(BKC_FILT_DIR)/params.o \
+	$(BKC_FILT_DIR)/processcbc.o \
+	$(BKC_FILT_DIR)/processreads.o \
+	$(BKC_COMMON_DIR)/bkc_file.o \
+	$(BKC_COMMON_DIR)/utils.o \
+	$(BKC_MAIN_DIR)/fq_reader.o \
+	$(BKC_MAIN_DIR)/memory_pool.o \
+	$(LIB_ZLIB) \
+	$(LIB_ZSTD) \
+	$(CLINK)
+
+
 clean:
 	-rm $(BKC_MAIN_DIR)/*.o
 	-rm $(BKC_DUMP_DIR)/*.o
 	-rm $(BKC_COMMON_DIR)/*.o
+	-rm $(BKC_FILT_DIR)/*.o
 	-rm -rf $(BKC_OUT_BIN_DIR)
 	cd $(BKC_LIBS_DIR)/zlib-ng && $(MAKE) -f Makefile.in clean
 	cd $(BKC_LIBS_DIR)/zstd && make clean
 
+.PHONY: strip check-deps
+
+strip:
+	strip $(BKC_OUT_BIN_DIR)/bkc $(BKC_OUT_BIN_DIR)/bkc_dump $(BKC_OUT_BIN_DIR)/bkc_filter || true
+
+check-deps:
+	@for f in $(BKC_OUT_BIN_DIR)/bkc $(BKC_OUT_BIN_DIR)/bkc_dump $(BKC_OUT_BIN_DIR)/bkc_filter; do \
+	  if [ -f "$$f" ]; then echo "==> $$f"; ldd "$$f" || true; fi; \
+	done

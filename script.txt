@@ -1,0 +1,18 @@
+./bin/bkc_filter --mode pair --input_name fl.txt --cbc_len 16 --umi_len 12 --output_name ERR13720418_pair.bkc
+./bin/bkc_dump --input_name ERR13720418_pair.bkc --output_name ERR13720418_pair.txt
+
+make clean && make
+./bin/bkc_filter \
+  --mode pair \
+  --input_name fl.txt \
+  -d 8mer_list_for_single_cell_testing.txt \
+  --cbc_len 16 \
+  --umi_len 12 \
+  --leader_len 8 \
+  --sample_id ERR13720414 \
+  --follower_len 31 \
+  --gap_len 0 \
+  --verbose 2 \
+  --output_name ERR13720414_pair_1.bkc
+
+  ./bin/bkc_dump --input_name ERR13720414_pair_1.bkc --output_name ERR13720414_pair_1.txt

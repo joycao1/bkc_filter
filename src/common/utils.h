@@ -5,7 +5,7 @@
 #include <vector>
 #include <sstream>
 
-#include <refresh/compression/lib/zstd_wrapper.h>
+#include "../../libs/refresh/compression/lib/zstd_wrapper.h"
 
 using namespace std;
 using namespace std::chrono;

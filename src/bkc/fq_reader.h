@@ -2,11 +2,11 @@
 
 #include <cstdio>
 #include <string>
-#include <zlib-ng/zlib.h>
+#include <zlib.h>
 #include <vector>
 #include <array>
 
-#include <refresh/memory_chunk/lib/memory_chunk.h>
+#include "../../libs/refresh/memory_chunk/lib/memory_chunk.h"
 
 using namespace std;
 using namespace refresh;

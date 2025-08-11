@@ -8,8 +8,8 @@
 #include <cassert>
 #include <unordered_map>
 
-#include <refresh/compression/lib/zstd_wrapper.h>
-#include <refresh/conversions/lib/conversions.h>
+#include "../../libs/refresh/compression/lib/zstd_wrapper.h"
+#include "../../libs/refresh/conversions/lib/conversions.h"
 
 #ifdef _WIN32
 #define _bswap64(x) _byteswap_uint64(x)
